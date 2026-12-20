@@ -1,0 +1,1436 @@
+{
+  "name": "WF01 - Meeting Intake & AI Analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Submit Meeting Minutes",
+        "formDescription": "Paste the meeting minutes. They will be analysed and turned into tasks.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Meeting Title",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Meeting Date",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Attendees",
+              "fieldType": "textarea",
+              "placeholder": "Names, comma separated"
+            },
+            {
+              "fieldLabel": "Meeting Minutes",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "meeting-minutes",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Meeting minutes received. They are being analysed."
+            }
+          }
+        }
+      },
+      "id": "e4fbf21d-6944-4961-912c-75bfe1057270",
+      "name": "Meeting Minutes Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        192
+      ],
+      "webhookId": "c97d3f77-7e6e-4e07-aa76-5240dbc906d0"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "meeting_title",
+              "type": "string",
+              "value": "={{ String($json[\"Meeting Title\"] || \"\").trim() }}"
+            },
+            {
+              "id": "a2",
+              "name": "meeting_date",
+              "type": "string",
+              "value": "={{ String($json[\"Meeting Date\"] || \"\").trim() }}"
+            },
+            {
+              "id": "a3",
+              "name": "attendees",
+              "type": "string",
+              "value": "={{ String($json[\"Attendees\"] || \"\").trim() }}"
+            },
+            {
+              "id": "a4",
+              "name": "original_notes",
+              "type": "string",
+              "value": "={{ String($json[\"Meeting Minutes\"] || \"\").trim() }}"
+            },
+            {
+              "id": "a5",
+              "name": "hash_input",
+              "type": "string",
+              "value": "={{ (String($json[\"Meeting Date\"] || \"\") + \"|\" + String($json[\"Meeting Title\"] || \"\") + \"|\" + String($json[\"Meeting Minutes\"] || \"\")).replace(/\\s+/g, \" \").trim().toLowerCase() }}"
+            },
+            {
+              "id": "a6",
+              "name": "created_at",
+              "type": "string",
+              "value": "={{ $now.setZone(\"Africa/Cairo\").toFormat(\"yyyy-MM-dd HH:mm:ss\") }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "714b43a8-dea8-479b-a2e2-8cf329580eaf",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "value": "={{ $json.hash_input }}",
+        "dataPropertyName": "meeting_hash"
+      },
+      "id": "0dd8c4ce-59ac-484d-bc3f-e889a8d2c4b9",
+      "name": "Hash Meeting Content",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        496,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "meeting_id",
+              "type": "string",
+              "value": "={{ \"MTG-\" + $json.meeting_date.replace(/-/g, \"\").slice(0, 6) + \"-\" + $json.meeting_hash.slice(0, 6).toUpperCase() }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "40db9bf2-30e3-427e-90b7-2d837918ec46",
+      "name": "Set Meeting IDs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        720,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Jo1SKjn97YsQQusPXmFOMWw9LfJeedQh1Olo7EgXEfI"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Meetings"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Meeting_Hash",
+              "lookupValue": "={{ $json.meeting_hash }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "id": "b38a45c3-53da-4780-bbb8-4d5c153a90d2",
+      "name": "Find Existing Meeting",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        944,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zB3FbuvdKawzCwSq",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.Meeting_ID }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a7d294ac-d10d-4123-b9f9-1b79d455438f",
+      "name": "Is Duplicate Meeting",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1168,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Jo1SKjn97YsQQusPXmFOMWw9LfJeedQh1Olo7EgXEfI"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Processed_Items"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Item_ID": "={{ \"ITM-\" + $now.toMillis() }}",
+            "Item_Type": "duplicate_meeting",
+            "Related_ID": "={{ $json.Meeting_ID }}",
+            "Status": "Skipped",
+            "Details": "A meeting with the same content hash was already submitted",
+            "Processed_At": "={{ $now.setZone(\"Africa/Cairo\").toFormat(\"yyyy-MM-dd HH:mm:ss\") }}"
+          },
+          "schema": [
+            {
+              "id": "Item_ID",
+              "displayName": "Item_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Item_Type",
+              "displayName": "Item_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Related_ID",
+              "displayName": "Related_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Processed_At",
+              "displayName": "Processed_At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0d0ec1b2-da5a-4eae-b097-d29f50dffab3",
+      "name": "Log Duplicate Meeting",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        912,
+        96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zB3FbuvdKawzCwSq",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Jo1SKjn97YsQQusPXmFOMWw9LfJeedQh1Olo7EgXEfI"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Meetings"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Meeting_ID": "={{ $('Set Meeting IDs').item.json.meeting_id }}",
+            "Meeting_Date": "={{ $('Set Meeting IDs').item.json.meeting_date }}",
+            "Meeting_Title": "={{ $('Set Meeting IDs').item.json.meeting_title }}",
+            "Attendees": "={{ $('Set Meeting IDs').item.json.attendees }}",
+            "Original_Notes": "={{ $('Set Meeting IDs').item.json.original_notes }}",
+            "AI_Summary": "",
+            "Meeting_Status": "Received",
+            "Created_At": "={{ $('Set Meeting IDs').item.json.created_at }}",
+            "Meeting_Hash": "={{ $('Set Meeting IDs').item.json.meeting_hash }}"
+          },
+          "schema": [
+            {
+              "id": "Meeting_ID",
+              "displayName": "Meeting_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meeting_Date",
+              "displayName": "Meeting_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meeting_Title",
+              "displayName": "Meeting_Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Attendees",
+              "displayName": "Attendees",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Original_Notes",
+              "displayName": "Original_Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI_Summary",
+              "displayName": "AI_Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meeting_Status",
+              "displayName": "Meeting_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Created_At",
+              "displayName": "Created_At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meeting_Hash",
+              "displayName": "Meeting_Hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6c513740-dd83-4086-b866-28696cc53605",
+      "name": "Save Meeting",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1520,
+        416
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zB3FbuvdKawzCwSq",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Jo1SKjn97YsQQusPXmFOMWw9LfJeedQh1Olo7EgXEfI"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Departments"
+        },
+        "options": {}
+      },
+      "id": "8162aedb-61dc-4432-88da-5ba1cbf30500",
+      "name": "Get Departments",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1744,
+        416
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zB3FbuvdKawzCwSq",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "Department_Name"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1c75acc4-d335-4247-896a-7aa2a33aa09a",
+      "name": "Aggregate Department Names",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Meeting title: {{ $('Set Meeting IDs').item.json.meeting_title }}\nMeeting date: {{ $('Set Meeting IDs').item.json.meeting_date }}\nAttendees: {{ $('Set Meeting IDs').item.json.attendees }}\nValid departments: {{ $json.Department_Name.join(', ') }}\n\nMEETING MINUTES:\n{{ $('Set Meeting IDs').item.json.original_notes }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You analyse corporate meeting minutes and return structured JSON only.\nClassify content strictly into: decisions, action_items, discussion_points, unresolved_questions. Do NOT turn every discussion point into a task.\nAn action item needs a clear action someone must perform. Never invent information.\ndepartment must be exactly one of the valid departments provided, or null if it is unclear or shared without a clear owner.\nresponsible_person: only if a person is explicitly named, otherwise null.\ndue_date: ISO format YYYY-MM-DD, only when a deadline is explicitly stated or can be reliably derived from the meeting date. Otherwise null. Never guess a date.\npriority: High, Medium or Low only if stated or clearly implied, otherwise null.\nsource_text: copy the exact sentence(s) from the minutes the item comes from, unchanged.\nconfidence: 0 to 1 for how certain you are that this is a clear, correctly assigned action item.\nmissing_info: list anything missing or ambiguous (department, owner, deadline, conflicting instructions)."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "7c6a4d4f-17b6-4ed7-bfb7-fb76292ea6d6",
+      "name": "Extract Meeting Intelligence",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2192,
+        416
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-6.1-terra",
+          "cachedResultName": "GPT-6.1 Terra"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "7f4d292b-721d-491a-ae26-601c2f3fca72",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2112,
+        640
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"meeting_summary\":{\"type\":\"string\"},\"decisions\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"decision\":{\"type\":\"string\"},\"source_text\":{\"type\":\"string\"}},\"required\":[\"decision\",\"source_text\"]}},\"action_items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\"},\"description\":{\"type\":\"string\"},\"source_text\":{\"type\":\"string\"},\"department\":{\"type\":[\"string\",\"null\"]},\"responsible_person\":{\"type\":[\"string\",\"null\"]},\"priority\":{\"type\":[\"string\",\"null\"],\"enum\":[\"High\",\"Medium\",\"Low\",null]},\"due_date\":{\"type\":[\"string\",\"null\"]},\"confidence\":{\"type\":\"number\"},\"missing_info\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"title\",\"description\",\"source_text\",\"department\",\"responsible_person\",\"priority\",\"due_date\",\"confidence\",\"missing_info\"]}},\"discussion_points\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"unresolved_questions\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"meeting_summary\",\"decisions\",\"action_items\",\"discussion_points\",\"unresolved_questions\"]}"
+      },
+      "id": "af0ed349-e715-4488-b42c-af12c94770c0",
+      "name": "Meeting Analysis Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2336,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Set Meeting IDs').first().json;\nconst raw = $input.first().json.output;\nconst fail = (error) => [{ json: { valid: false, error: error, meeting_id: ctx.meeting_id } }];\nif (!raw || typeof raw !== 'object' || !Array.isArray(raw.action_items)) {\n  return fail('AI response is missing the action_items array');\n}\nconst ym = String(ctx.meeting_date).replace(/-/g, '').slice(0, 6);\nconst h6 = String(ctx.meeting_hash).slice(0, 6).toUpperCase();\nconst norm = (s) => String(s || '').replace(/\\s+/g, ' ').trim().toLowerCase();\nconst notes = norm(ctx.original_notes);\nconst isIso = (s) => typeof s === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00Z').getTime());\nconst prio = { high: 'High', medium: 'Medium', low: 'Low' };\nconst tasks = [];\nraw.action_items.forEach((a, i) => {\n  const flags = [];\n  if (Array.isArray(a.missing_info)) a.missing_info.forEach((m) => flags.push(String(m)));\n  const title = String(a.title || '').trim();\n  const description = String(a.description || '').trim();\n  const source = String(a.source_text || '').trim();\n  if (!title) flags.push('Missing task title');\n  if (!description) flags.push('Missing task description');\n  if (!source) flags.push('Missing source text');\n  else if (!notes.includes(norm(source))) flags.push('Source text not found verbatim in the minutes');\n  const department = a.department ? String(a.department).trim() : '';\n  if (!department) flags.push('Department unclear');\n  const person = a.responsible_person ? String(a.responsible_person).trim() : '';\n  let due = '';\n  if (isIso(a.due_date)) {\n    if (a.due_date < ctx.meeting_date) flags.push('Due date is before the meeting date');\n    else due = a.due_date;\n  } else {\n    flags.push('Deadline missing or not explicit');\n  }\n  const p = prio[String(a.priority || '').toLowerCase()];\n  if (!p) flags.push('Priority missing');\n  let conf = Number(a.confidence);\n  if (isNaN(conf)) { conf = 0; flags.push('Invalid AI confidence'); }\n  conf = Math.max(0, Math.min(1, conf));\n  const n = String(i + 1).padStart(2, '0');\n  tasks.push({\n    Task_ID: 'TASK-' + ym + '-' + h6 + '-' + n,\n    Meeting_ID: ctx.meeting_id,\n    Task_Title: title,\n    Task_Description: description,\n    Source_Text: source,\n    Department: department,\n    Assigned_To: person,\n    Assigned_Email: '',\n    Priority: p || '',\n    Due_Date: due,\n    Status: 'New',\n    Approval_Status: 'Pending_Validation',\n    AI_Confidence: conf,\n    Review_Reason: flags.join('; '),\n    Created_At: ctx.created_at,\n    Last_Updated: ctx.created_at,\n    Last_Reminder: '',\n    Last_Escalation: '',\n    Last_Reminder_Type: '',\n    Review_Token: '',\n    Token_Expiry: '',\n    Deadline_Change_Requested: '',\n    Duplicate_Of: '',\n    Thread_ID: '',\n  });\n});\nconst summary = JSON.stringify({\n  summary: raw.meeting_summary || '',\n  decisions: raw.decisions || [],\n  discussion_points: raw.discussion_points || [],\n  unresolved_questions: raw.unresolved_questions || [],\n});\nreturn [{ json: { valid: true, meeting_id: ctx.meeting_id, ai_summary: summary, tasks: tasks } }];"
+      },
+      "id": "d381234b-a3d4-495e-9a75-a88b12cf8229",
+      "name": "Validate AI Output & Build Tasks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2672,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": "",
+              "id": "920030fb-ecae-437c-8205-f742a5dae5f4"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "efcc0b3b-9aef-4a24-9500-9ed85d91b8b1",
+      "name": "AI Output Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2896,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Jo1SKjn97YsQQusPXmFOMWw9LfJeedQh1Olo7EgXEfI"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Meetings"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Meeting_ID"
+          ],
+          "value": {
+            "Meeting_ID": "={{ $json.meeting_id }}",
+            "AI_Summary": "={{ $json.ai_summary }}",
+            "Meeting_Status": "Analyzed"
+          },
+          "schema": [
+            {
+              "id": "Meeting_ID",
+              "displayName": "Meeting_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI_Summary",
+              "displayName": "AI_Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meeting_Status",
+              "displayName": "Meeting_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4d47ffb1-5d36-4145-8075-330e777811cd",
+      "name": "Mark Meeting Analyzed",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1968,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zB3FbuvdKawzCwSq",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "tasks",
+        "options": {}
+      },
+      "id": "d78920ae-4f33-4872-b874-5a4fdab85de7",
+      "name": "Split Tasks",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3200,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Jo1SKjn97YsQQusPXmFOMWw9LfJeedQh1Olo7EgXEfI"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tasks"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "Task_ID",
+              "displayName": "Task_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meeting_ID",
+              "displayName": "Meeting_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Task_Title",
+              "displayName": "Task_Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Task_Description",
+              "displayName": "Task_Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source_Text",
+              "displayName": "Source_Text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Department",
+              "displayName": "Department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Assigned_To",
+              "displayName": "Assigned_To",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Assigned_Email",
+              "displayName": "Assigned_Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Priority",
+              "displayName": "Priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Due_Date",
+              "displayName": "Due_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Approval_Status",
+              "displayName": "Approval_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI_Confidence",
+              "displayName": "AI_Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Review_Reason",
+              "displayName": "Review_Reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Created_At",
+              "displayName": "Created_At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last_Updated",
+              "displayName": "Last_Updated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last_Reminder",
+              "displayName": "Last_Reminder",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last_Escalation",
+              "displayName": "Last_Escalation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last_Reminder_Type",
+              "displayName": "Last_Reminder_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Review_Token",
+              "displayName": "Review_Token",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Token_Expiry",
+              "displayName": "Token_Expiry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Deadline_Change_Requested",
+              "displayName": "Deadline_Change_Requested",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Duplicate_Of",
+              "displayName": "Duplicate_Of",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Thread_ID",
+              "displayName": "Thread_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "d2fb96d9-771f-408a-ae05-062267c288e1",
+      "name": "Save Tasks",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3424,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zB3FbuvdKawzCwSq",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Set Meeting IDs').first().json;\nconst tasks = $('Validate AI Output & Build Tasks').first().json.tasks || [];\nconst depts = $('Get Departments').all().map((i) => i.json);\nconst esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst key = (s) => String(s || '').trim().toLowerCase();\nconst emailByDept = {};\ndepts.forEach((d) => {\n  const email = String(d.Manager_Email || '').trim();\n  if (d.Department_Name && email) emailByDept[key(d.Department_Name)] = { name: String(d.Department_Name).trim(), email: email };\n});\nconst groups = {};\ntasks.forEach((t) => {\n  const k = key(t.Department);\n  if (!k || !emailByDept[k]) return;\n  if (!groups[k]) groups[k] = [];\n  groups[k].push(t);\n});\nreturn Object.keys(groups).map((k) => {\n  const dept = emailByDept[k];\n  const list = groups[k];\n  const rows = list.map((t) => '<tr><td>' + esc(t.Task_ID) + '</td><td><b>' + esc(t.Task_Title) + '</b><br>' + esc(t.Task_Description) + '</td><td>' + esc(t.Assigned_To || '-') + '</td><td>' + esc(t.Priority || '-') + '</td><td>' + esc(t.Due_Date || '-') + '</td><td>' + esc(t.Review_Reason || '') + '</td></tr>').join('');\n  const html = '<p>Hello,</p><p>The following tasks from the meeting <b>' + esc(ctx.meeting_title) + '</b> (' + esc(ctx.meeting_date) + ') were assigned to <b>' + esc(dept.name) + '</b>:</p>'\n    + '<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse\"><tr><th>ID</th><th>Task</th><th>Assigned to</th><th>Priority</th><th>Due</th><th>Notes</th></tr>' + rows + '</table>'\n    + '<p>Meeting ID: ' + esc(ctx.meeting_id) + '</p>';\n  return { json: { to: dept.email, department: dept.name, subject: 'Meeting tasks for ' + dept.name + ' - ' + ctx.meeting_title, html: html, task_count: list.length } };\n});"
+      },
+      "id": "53c65ce5-5659-4025-877d-774ef24f4732",
+      "name": "Build Department Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5104,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d12386d9-42ca-41e4-9ab7-a5ab7052fc95",
+      "name": "Send Department Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        5328,
+        352
+      ],
+      "webhookId": "ba2db2c7-f00c-4dee-918a-7a47d83110d3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Nrt1y2mfKaNSH6Dg",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "meeting_id",
+              "type": "string",
+              "value": "={{ $('Set Meeting IDs').item.json.meeting_id }}"
+            },
+            {
+              "id": "f2",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ String($json.error?.message || $json.error || \"AI analysis failed\") }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "99710a82-8212-49bb-8ff5-54a0cb2027ba",
+      "name": "Prepare Failure Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3744,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Jo1SKjn97YsQQusPXmFOMWw9LfJeedQh1Olo7EgXEfI"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Meetings"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Meeting_ID"
+          ],
+          "value": {
+            "Meeting_ID": "={{ $json.meeting_id }}",
+            "Meeting_Status": "Failed"
+          },
+          "schema": [
+            {
+              "id": "Meeting_ID",
+              "displayName": "Meeting_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Meeting_Status",
+              "displayName": "Meeting_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0ef24067-b639-4796-a98c-1d81440ee956",
+      "name": "Mark Meeting Failed",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3968,
+        768
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zB3FbuvdKawzCwSq",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Jo1SKjn97YsQQusPXmFOMWw9LfJeedQh1Olo7EgXEfI"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Processed_Items"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Item_ID": "={{ \"ITM-\" + $now.toMillis() }}",
+            "Item_Type": "ai_analysis_failed",
+            "Related_ID": "={{ $('Prepare Failure Record').item.json.meeting_id }}",
+            "Status": "Failed",
+            "Details": "={{ $('Prepare Failure Record').item.json.reason }}",
+            "Processed_At": "={{ $now.setZone(\"Africa/Cairo\").toFormat(\"yyyy-MM-dd HH:mm:ss\") }}"
+          },
+          "schema": [
+            {
+              "id": "Item_ID",
+              "displayName": "Item_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Item_Type",
+              "displayName": "Item_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Related_ID",
+              "displayName": "Related_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Processed_At",
+              "displayName": "Processed_At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "561c7039-ce78-4667-83ea-36d43cd21edc",
+      "name": "Log Analysis Failure",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4192,
+        768
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zB3FbuvdKawzCwSq",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Meeting Minutes Form": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Hash Meeting Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash Meeting Content": {
+      "main": [
+        [
+          {
+            "node": "Set Meeting IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Meeting IDs": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Meeting": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate Meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate Meeting": {
+      "main": [
+        [
+          {
+            "node": "Log Duplicate Meeting",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Meeting": {
+      "main": [
+        [
+          {
+            "node": "Get Departments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Departments": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Department Names",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Department Names": {
+      "main": [
+        [
+          {
+            "node": "Extract Meeting Intelligence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Meeting Intelligence": {
+      "main": [
+        [
+          {
+            "node": "Validate AI Output & Build Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Failure Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Meeting Intelligence",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meeting Analysis Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extract Meeting Intelligence",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate AI Output & Build Tasks": {
+      "main": [
+        [
+          {
+            "node": "AI Output Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Output Valid?": {
+      "main": [
+        [
+          {
+            "node": "Mark Meeting Analyzed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Failure Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Tasks": {
+      "main": [
+        [
+          {
+            "node": "Save Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Tasks": {
+      "main": [
+        [
+          {
+            "node": "Build Department Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Department Emails": {
+      "main": [
+        [
+          {
+            "node": "Send Department Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Failure Record": {
+      "main": [
+        [
+          {
+            "node": "Mark Meeting Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Meeting Failed": {
+      "main": [
+        [
+          {
+            "node": "Log Analysis Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 0,
+  "meta": {},
+  "active": false
+}
